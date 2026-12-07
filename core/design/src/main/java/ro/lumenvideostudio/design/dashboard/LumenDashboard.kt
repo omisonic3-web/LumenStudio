@@ -1,6 +1,7 @@
 package ro.lumenvideostudio.design.dashboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +20,8 @@ fun LumenDashboard(
     projectNames: List<String>,
     mediaCount: Int,
     onCreateProject: (String) -> Unit,
-    onOpenMedia: () -> Unit
+    onOpenMedia: () -> Unit,
+    onOpenProject: (String) -> Unit
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf("") }
@@ -200,7 +202,7 @@ fun LumenDashboard(
                             color = MaterialTheme.colorScheme.surfaceVariant
                         )
                         Row(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth().clickable { onOpenProject(name) }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
