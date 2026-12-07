@@ -38,7 +38,8 @@ fun LumenVideoPreview(
                     trimEndMs = it.trimEndMs,
                     rotationDegrees = it.rotationDegrees,
                     brightness = it.brightness,
-                    contrast = it.contrast
+                    contrast = it.contrast,
+                    volume = it.volume
                 )
             },
             requireKnownDurations = true
