@@ -150,7 +150,16 @@ class MainActivity : ComponentActivity() {
                             LumenVideoPreview(
                                 videoUri = selectedVideoUri,
                                 trimStartMs = previewClip?.trimStartMs ?: 0L,
-                                trimEndMs = previewClip?.trimEndMs ?: 0L
+                                trimEndMs = previewClip?.trimEndMs ?: 0L,
+                                timelineClips = timeline.map {
+                                    EditorTimelineClip(
+                                        uri = it.uri,
+                                        mediaType = it.mediaType,
+                                        durationMs = it.durationMs,
+                                        trimStartMs = it.trimStartMs,
+                                        trimEndMs = it.trimEndMs
+                                    )
+                                }
                             )
                         },
                         timelineClips = timeline.map {
@@ -250,55 +259,22 @@ class MainActivity : ComponentActivity() {
         onComplete: () -> Unit,
         onError: (String) -> Unit
     ) {
-        val visualItems = clips.filter {
-            it.mediaType == "VIDEO" || it.mediaType == "IMAGE"
-        }.map { clip ->
-            val mediaItem = if (clip.mediaType == "IMAGE") {
-                MediaItem.Builder()
-                    .setUri(Uri.parse(clip.uri))
-                    .setImageDurationMs((clip.trimEndMs - clip.trimStartMs).coerceAtLeast(1L))
-                    .build()
-            } else {
-                val clipping = MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(clip.trimStartMs.coerceAtLeast(0L))
-                    .setEndPositionMs(clip.trimEndMs.coerceAtLeast(clip.trimStartMs + 1L))
-                    .build()
-                MediaItem.Builder()
-                    .setUri(Uri.parse(clip.uri))
-                    .setClippingConfiguration(clipping)
-                    .build()
+        val composition = buildTimelineComposition(
+            clips = clips.map {
+                TimelineCompositionClip(
+                    uri = it.uri,
+                    mediaType = it.mediaType,
+                    durationMs = it.durationMs,
+                    trimStartMs = it.trimStartMs,
+                    trimEndMs = it.trimEndMs
+                )
             }
-            EditedMediaItem.Builder(mediaItem)
-                .apply { if (clip.mediaType == "IMAGE") setFrameRate(30) }
-                .build()
-        }
-
-        if (visualItems.isEmpty()) {
+        )
+        if (composition == null) {
             onError("Adaugă cel puțin un videoclip sau o imagine pe pista VIDEO.")
             return
         }
 
-        val sequences = mutableListOf<EditedMediaItemSequence>()
-        sequences += EditedMediaItemSequence.withAudioAndVideoFrom(visualItems)
-
-        val audioItems = clips.filter { it.mediaType == "AUDIO" && it.trimEndMs > it.trimStartMs }
-            .map { clip ->
-                val mediaItem = MediaItem.Builder()
-                    .setUri(Uri.parse(clip.uri))
-                    .setClippingConfiguration(
-                        MediaItem.ClippingConfiguration.Builder()
-                            .setStartPositionMs(clip.trimStartMs.coerceAtLeast(0L))
-                            .setEndPositionMs(clip.trimEndMs)
-                            .build()
-                    )
-                    .build()
-                EditedMediaItem.Builder(mediaItem).build()
-            }
-        if (audioItems.isNotEmpty()) {
-            sequences += EditedMediaItemSequence.withAudioFrom(audioItems)
-        }
-
-        val composition = Composition.Builder(sequences).build()
         val outputFile = File(cacheDir, "lumen_export_${System.currentTimeMillis()}.mp4")
         val transformer = Transformer.Builder(this)
             .addListener(object : Transformer.Listener {
