@@ -1,10 +1,21 @@
 package ro.lumenvideostudio.design.editor
 
 import android.net.Uri
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.provider.OpenableColumns
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,7 +76,9 @@ fun LumenEditor(
 
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 18.dp, vertical = 18.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 12.dp)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -75,12 +88,13 @@ fun LumenEditor(
                 Text("LUMEN STUDIO", color = MaterialTheme.colorScheme.primary,
                     fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text(projectName, color = MaterialTheme.colorScheme.onBackground,
-                    fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2,
+                    lineHeight = 21.sp)
             }
         }
 
         Card(
-            Modifier.fillMaxWidth().weight(0.9f),
+            Modifier.fillMaxWidth().height(220.dp),
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF101820))
         ) {
@@ -114,7 +128,7 @@ fun LumenEditor(
         }
 
         Card(
-            Modifier.fillMaxWidth().weight(0.8f),
+            Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 190.dp),
             shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
@@ -139,7 +153,7 @@ fun LumenEditor(
                             }
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                Uri.parse(uri).lastPathSegment?.substringAfterLast('/') ?: "Material media",
+                                mediaDisplayName(LocalContext.current, uri),
                                 Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 12.sp, maxLines = 2
                             )
@@ -261,9 +275,9 @@ private fun TrimControls(
             fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(Uri.parse(clip.uri).lastPathSegment?.substringAfterLast('/') ?: "Clip media",
+            Text(mediaDisplayName(LocalContext.current, clip.uri),
                 Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 12.sp, maxLines = 1)
+                fontSize = 12.sp, maxLines = 2)
             if (clip.mediaType == "VIDEO" || clip.mediaType == "IMAGE") {
                 OutlinedButton(onClick = onRotate) { Text("Rotește 90°") }
             }
@@ -347,8 +361,7 @@ private fun TimelineTrack(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 clips.forEachIndexed { index, clip ->
-                    val label = Uri.parse(clip.uri).lastPathSegment
-                        ?.substringAfterLast('/')?.take(16) ?: "Clip ${index + 1}"
+                    val label = mediaDisplayName(LocalContext.current, clip.uri).take(22)
                     val isSelected = clip.uri == selectedUri
                     Card(
                         modifier = Modifier.widthIn(min = 112.dp).clickable { onSelect(clip.uri) },
@@ -364,6 +377,7 @@ private fun TimelineTrack(
                     ) {
                         Column(Modifier.padding(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ClipThumbnail(clip.uri, Modifier.fillMaxWidth().height(58.dp))
                             Text(label, color = Color.White, fontSize = 10.sp, maxLines = 1)
                             Text(
                                 formatTime((clip.trimEndMs - clip.trimStartMs).coerceAtLeast(0L)),
@@ -399,4 +413,57 @@ private fun formatTime(milliseconds: Long): String {
     val seconds = totalSeconds % 60L
     val tenths = (milliseconds.coerceAtLeast(0L) % 1_000L) / 100L
     return "%02d:%02d.%d".format(minutes, seconds, tenths)
+}
+
+
+@Composable
+private fun ClipThumbnail(uri: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val bitmap by produceState<Bitmap?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) {
+            val parsed = Uri.parse(uri)
+            if (parsed.scheme == "content" && parsed.toString().contains("/video/")) {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, parsed)
+                    retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    try { retriever.release() } catch (_: Exception) { }
+                }
+            } else {
+                try {
+                    context.contentResolver.openInputStream(parsed)?.use(BitmapFactory::decodeStream)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        }
+    }
+    Box(modifier.background(Color(0xFF171A20), RoundedCornerShape(7.dp)),
+        contentAlignment = Alignment.Center) {
+        if (bitmap != null) {
+            Image(bitmap!!.asImageBitmap(), contentDescription = "Miniatură media",
+                modifier = Modifier.fillMaxSize())
+        } else {
+            Text(if (uri.contains("/audio/")) "♫" else "▶",
+                color = Color(0xFFFFB947), fontSize = 20.sp)
+        }
+    }
+}
+
+private fun mediaDisplayName(context: Context, rawUri: String): String {
+    val uri = Uri.parse(rawUri)
+    return try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME),
+            null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index)?.takeIf { it.isNotBlank() }
+            } else null
+        } ?: (uri.lastPathSegment?.substringAfterLast('/') ?: "Material media")
+    } catch (_: Exception) {
+        uri.lastPathSegment?.substringAfterLast('/') ?: "Material media"
+    }
 }
