@@ -39,6 +39,8 @@ private data class StoredTimelineClip(
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private var activeTransformer: Transformer? = null
+
     private val preferences by lazy {
         getSharedPreferences("lumen_studio_library", MODE_PRIVATE)
     }
@@ -70,19 +72,28 @@ class MainActivity : ComponentActivity() {
             var selectedVideoUri by remember { mutableStateOf<String?>(null) }
             var pendingExportClips by remember { mutableStateOf<List<StoredTimelineClip>>(emptyList()) }
             var exportStatus by remember { mutableStateOf("") }
+            var exporting by remember { mutableStateOf(false) }
 
             val exportPicker = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.CreateDocument("video/mp4")
             ) { destination ->
                 if (destination != null) {
+                    exporting = true
                     exportStatus = "Export în curs..."
                     exportTimeline(
                         clips = pendingExportClips,
                         destination = destination,
-                        onComplete = { exportStatus = "Export finalizat. Videoclipul a fost salvat." },
-                        onError = { message -> exportStatus = "Export eșuat: $message" }
+                        onComplete = {
+                            exporting = false
+                            exportStatus = "Export finalizat. Videoclipul a fost salvat."
+                        },
+                        onError = { message ->
+                            exporting = false
+                            exportStatus = "Export eșuat: $message"
+                        }
                     )
                 } else {
+                    exporting = false
                     exportStatus = ""
                 }
             }
@@ -182,6 +193,7 @@ class MainActivity : ComponentActivity() {
                             exportPicker.launch("${safeName}_montaj.mp4")
                         },
                         exportStatus = exportStatus,
+                        exporting = exporting,
                         onAddToTimeline = { uri ->
                             if (timeline.none { it.uri == uri }) {
                                 val type = mediaType(uri)
@@ -279,6 +291,7 @@ class MainActivity : ComponentActivity() {
         val transformer = Transformer.Builder(this)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                    activeTransformer = null
                     Thread {
                         try {
                             val output = contentResolver.openOutputStream(destination)
@@ -302,15 +315,18 @@ class MainActivity : ComponentActivity() {
                     exportResult: ExportResult,
                     exportException: androidx.media3.transformer.ExportException
                 ) {
+                    activeTransformer = null
                     outputFile.delete()
                     onError(exportException.localizedMessage ?: "Eroare la procesarea media.")
                 }
             })
             .build()
 
+        activeTransformer = transformer
         try {
             transformer.start(composition, outputFile.absolutePath)
         } catch (exception: Exception) {
+            activeTransformer = null
             outputFile.delete()
             onError(exception.localizedMessage ?: "Nu s-a putut porni exportul.")
         }
@@ -403,9 +419,17 @@ class MainActivity : ComponentActivity() {
                     put(project, List(array.length()) { index ->
                         val item = array.getJSONObject(index)
                         val uri = item.getString("uri")
-                        val legacyType = if (item.optBoolean("isVideo")) "VIDEO" else "AUDIO"
+                        val detectedType = mediaType(uri)
+                        val legacyType = if (detectedType != "OTHER") {
+                            detectedType
+                        } else if (item.optBoolean("isVideo")) {
+                            "VIDEO"
+                        } else {
+                            "AUDIO"
+                        }
                         val type = item.optString("mediaType", legacyType)
-                        val duration = item.optLong("durationMs", if (type == "IMAGE") 5_000L else 0L)
+                        val fallbackDuration = if (type == "IMAGE") 5_000L else mediaDurationMs(uri, type)
+                        val duration = item.optLong("durationMs", fallbackDuration)
                             .coerceAtLeast(0L)
                         val start = if (duration > 0L) {
                             item.optLong("trimStartMs", 0L).coerceIn(0L, duration - 1L)
