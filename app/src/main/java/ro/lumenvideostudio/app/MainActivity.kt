@@ -37,7 +37,8 @@ private data class StoredTimelineClip(
     val trimEndMs: Long = durationMs,
     val rotationDegrees: Int = 0,
     val brightness: Float = 0f,
-    val contrast: Float = 0f
+    val contrast: Float = 0f,
+    val volume: Float = 1f
 )
 
 @AndroidEntryPoint
@@ -182,7 +183,8 @@ class MainActivity : ComponentActivity() {
                                         trimEndMs = it.trimEndMs,
                                         rotationDegrees = it.rotationDegrees,
                                         brightness = it.brightness,
-                                        contrast = it.contrast
+                                        contrast = it.contrast,
+                                        volume = it.volume
                                     )
                                 }
                             )
@@ -196,7 +198,8 @@ class MainActivity : ComponentActivity() {
                                 trimEndMs = it.trimEndMs,
                     rotationDegrees = it.rotationDegrees,
                     brightness = it.brightness,
-                    contrast = it.contrast
+                    contrast = it.contrast,
+                                        volume = it.volume
                 )
                         },
                         onSelectVideo = { selectedVideoUri = it },
@@ -256,6 +259,13 @@ class MainActivity : ComponentActivity() {
                                     brightness = brightness.coerceIn(-1f, 1f),
                                     contrast = contrast.coerceIn(-1f, 1f)
                                 )
+                                saveProjectTimelines(projectTimelines)
+                            }
+                        },
+                        onVolumeTimelineClip = { uri, volume ->
+                            val index = timeline.indexOfFirst { it.uri == uri }
+                            if (index >= 0) {
+                                timeline[index] = timeline[index].copy(volume = volume.coerceIn(0f, 1f))
                                 saveProjectTimelines(projectTimelines)
                             }
                         },
@@ -480,7 +490,8 @@ class MainActivity : ComponentActivity() {
                         val rotation = item.optInt("rotationDegrees", 0).let { ((it % 360) + 360) % 360 }
                         val brightness = item.optDouble("brightness", 0.0).toFloat().coerceIn(-1f, 1f)
                         val contrast = item.optDouble("contrast", 0.0).toFloat().coerceIn(-1f, 1f)
-                        StoredTimelineClip(uri, type, duration, start, end, rotation, brightness, contrast)
+                        val volume = item.optDouble("volume", 1.0).toFloat().coerceIn(0f, 1f)
+                        StoredTimelineClip(uri, type, duration, start, end, rotation, brightness, contrast, volume)
                     })
                 }
             }
@@ -506,6 +517,7 @@ class MainActivity : ComponentActivity() {
                         .put("rotationDegrees", clip.rotationDegrees)
                         .put("brightness", clip.brightness)
                         .put("contrast", clip.contrast)
+                        .put("volume", clip.volume)
                 )
             }
             json.put(project, array)
