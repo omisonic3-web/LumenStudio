@@ -1,7 +1,6 @@
 package ro.lumenvideostudio.app
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -83,7 +82,7 @@ class MainActivity : ComponentActivity() {
 
     private fun saveStringList(key: String, values: List<String>) {
         val json = JSONArray()
-        values.forEach(json::put)
+        values.forEach { value -> json.put(value) }
         preferences.edit().putString(key, json.toString()).apply()
     }
 }
