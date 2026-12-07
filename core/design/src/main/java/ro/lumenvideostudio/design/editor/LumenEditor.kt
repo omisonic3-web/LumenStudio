@@ -19,6 +19,10 @@ import androidx.compose.ui.unit.sp
 fun LumenEditor(
     projectName: String,
     mediaUris: List<String>,
+    videoUris: List<String>,
+    selectedVideoUri: String?,
+    videoPreview: @Composable () -> Unit,
+    onSelectVideo: (String) -> Unit,
     onBack: () -> Unit,
     onImportMedia: () -> Unit,
     onRemoveMedia: (String) -> Unit
@@ -44,15 +48,22 @@ fun LumenEditor(
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF101820))
         ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("▶", color = Color(0xFFE7B85B), fontSize = 42.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Text("PREVIEW VIDEO", color = Color.White, fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Spacer(Modifier.height(5.dp))
-                    Text("Previzualizarea clipului va fi activată în etapa următoare.",
-                        color = Color(0xFFB7C0C8), fontSize = 12.sp)
+            Box(Modifier.fillMaxSize()) {
+                if (selectedVideoUri != null) {
+                    videoPreview()
+                } else {
+                    Column(
+                        Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("▶", color = Color(0xFFE7B85B), fontSize = 42.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Text("PREVIEW VIDEO", color = Color.White, fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Spacer(Modifier.height(5.dp))
+                        Text("Selectează un videoclip din materialele proiectului.",
+                            color = Color(0xFFB7C0C8), fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -90,6 +101,11 @@ fun LumenEditor(
                                 Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 12.sp, maxLines = 2
                             )
+                            if (uri in videoUris) {
+                                TextButton(onClick = { onSelectVideo(uri) }) {
+                                    Text(if (uri == selectedVideoUri) "Selectat" else "Preview")
+                                }
+                            }
                             OutlinedButton(onClick = { onRemoveMedia(uri) }) { Text("Elimină") }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
