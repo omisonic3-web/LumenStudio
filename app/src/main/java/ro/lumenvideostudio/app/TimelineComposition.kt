@@ -8,6 +8,8 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.Brightness
+import androidx.media3.effect.Contrast
 
 data class TimelineCompositionClip(
     val uri: String,
@@ -15,7 +17,9 @@ data class TimelineCompositionClip(
     val durationMs: Long,
     val trimStartMs: Long,
     val trimEndMs: Long,
-    val rotationDegrees: Int = 0
+    val rotationDegrees: Int = 0,
+    val brightness: Float = 0f,
+    val contrast: Float = 0f
 )
 
 @OptIn(UnstableApi::class)
@@ -46,11 +50,16 @@ fun buildTimelineComposition(
             builder.build()
         }
         val editedBuilder = EditedMediaItem.Builder(mediaItem)
-        if (clip.rotationDegrees % 360 != 0) {
-            val rotateEffect = ScaleAndRotateTransformation.Builder()
-                .setRotationDegrees(clip.rotationDegrees.toFloat())
-                .build()
-            editedBuilder.setEffects(Effects(emptyList(), listOf(rotateEffect)))
+        val videoEffects = buildList {
+            if (clip.rotationDegrees % 360 != 0) {
+                add(ScaleAndRotateTransformation.Builder()
+                    .setRotationDegrees(clip.rotationDegrees.toFloat()).build())
+            }
+            if (clip.brightness != 0f) add(Brightness(clip.brightness.coerceIn(-1f, 1f)))
+            if (clip.contrast != 0f) add(Contrast(clip.contrast.coerceIn(-1f, 1f)))
+        }
+        if (videoEffects.isNotEmpty()) {
+            editedBuilder.setEffects(Effects(emptyList(), videoEffects))
         }
         if (clip.mediaType == "IMAGE") {
             editedBuilder.setFrameRate(30)
