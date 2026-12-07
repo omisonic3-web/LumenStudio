@@ -1,6 +1,7 @@
 package ro.lumenvideostudio.app
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var activeProject by remember { mutableStateOf<String?>(null) }
+            var selectedVideoUri by remember { mutableStateOf<String?>(null) }
 
             val mediaPicker = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -56,6 +58,9 @@ class MainActivity : ComponentActivity() {
                     }
                     val value = uri.toString()
                     if (value !in libraryUris) libraryUris.add(value)
+                    if (contentResolver.getType(uri)?.startsWith("video/") == true) {
+                        selectedVideoUri = value
+                    }
                     activeProject?.let { name ->
                         val items = projectMedia[name]
                             ?: mutableStateListOf<String>().also { projectMedia[name] = it }
@@ -83,18 +88,28 @@ class MainActivity : ComponentActivity() {
                         onOpenMedia = {
                             mediaPicker.launch(arrayOf("video/*", "audio/*", "image/*"))
                         },
-                        onOpenProject = { activeProject = it }
+                        onOpenProject = { name ->
+                            activeProject = name
+                            selectedVideoUri = projectMedia[name]?.firstOrNull(::isVideoUri)
+                        }
                     )
                 } else {
                     LumenEditor(
                         projectName = currentProject,
                         mediaUris = projectMedia[currentProject].orEmpty(),
-                        onBack = { activeProject = null },
+                        videoUris = projectMedia[currentProject].orEmpty().filter(::isVideoUri),
+                        selectedVideoUri = selectedVideoUri,
+                        videoPreview = { LumenVideoPreview(selectedVideoUri) },
+                        onSelectVideo = { selectedVideoUri = it },
+                        onBack = { activeProject = null; selectedVideoUri = null },
                         onImportMedia = {
                             mediaPicker.launch(arrayOf("video/*", "audio/*", "image/*"))
                         },
                         onRemoveMedia = { uri ->
                             projectMedia[currentProject]?.remove(uri)
+                            if (selectedVideoUri == uri) {
+                                selectedVideoUri = projectMedia[currentProject]?.firstOrNull(::isVideoUri)
+                            }
                             saveProjectMedia(projectMedia)
                         }
                     )
@@ -102,6 +117,9 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun isVideoUri(value: String): Boolean =
+        contentResolver.getType(Uri.parse(value))?.startsWith("video/") == true
 
     private fun readStringList(key: String): List<String> {
         val raw = preferences.getString(key, null) ?: return emptyList()
