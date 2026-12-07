@@ -26,7 +26,8 @@ data class EditorTimelineClip(
     val mediaType: String,
     val durationMs: Long,
     val trimStartMs: Long,
-    val trimEndMs: Long
+    val trimEndMs: Long,
+    val rotationDegrees: Int = 0
 )
 
 @Composable
@@ -41,6 +42,7 @@ fun LumenEditor(
     onSelectTimelineClip: (String) -> Unit,
     onAddToTimeline: (String) -> Unit,
     onTrimTimelineClip: (String, Long, Long) -> Unit,
+    onRotateTimelineClip: (String) -> Unit,
     onRemoveTimelineClip: (String) -> Unit,
     onMoveTimelineClip: (String, Int) -> Unit,
     onExportTimeline: () -> Unit,
@@ -224,7 +226,8 @@ fun LumenEditor(
                             clip = selectedClip,
                             onTrim = { start, end ->
                                 onTrimTimelineClip(selectedClip.uri, start, end)
-                            }
+                            },
+                            onRotate = { onRotateTimelineClip(selectedClip.uri) }
                         )
                     }
                 }
@@ -236,7 +239,8 @@ fun LumenEditor(
 @Composable
 private fun TrimControls(
     clip: EditorTimelineClip,
-    onTrim: (Long, Long) -> Unit
+    onTrim: (Long, Long) -> Unit,
+    onRotate: () -> Unit
 ) {
     val duration = clip.durationMs
     val canTrim = duration > 1L
@@ -250,10 +254,19 @@ private fun TrimControls(
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text("TAIERE CLIP SELECTAT", color = MaterialTheme.colorScheme.primary,
             fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-        Text(
-            Uri.parse(clip.uri).lastPathSegment?.substringAfterLast('/') ?: "Clip media",
-            color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, maxLines = 1
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(Uri.parse(clip.uri).lastPathSegment?.substringAfterLast('/') ?: "Clip media",
+                Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 12.sp, maxLines = 1)
+            if (clip.mediaType == "VIDEO" || clip.mediaType == "IMAGE") {
+                OutlinedButton(onClick = onRotate) { Text("Rotește 90°") }
+            }
+        }
+        if (clip.mediaType == "VIDEO" || clip.mediaType == "IMAGE") {
+            Text("Rotire: ${clip.rotationDegrees}°", color = MaterialTheme.colorScheme.primary,
+                fontSize = 11.sp)
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Durată: ${formatTime(duration)}", color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.sp)
