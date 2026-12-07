@@ -6,66 +6,99 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import dagger.hilt.android.AndroidEntryPoint
 import org.json.JSONArray
+import org.json.JSONObject
 import ro.lumenvideostudio.design.LumenTheme
 import ro.lumenvideostudio.design.dashboard.LumenDashboard
+import ro.lumenvideostudio.design.editor.LumenEditor
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-
     private val preferences by lazy {
         getSharedPreferences("lumen_studio_library", MODE_PRIVATE)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
             val projects = remember {
-                mutableStateListOf<String>().apply {
-                    addAll(readStringList("projects"))
+                mutableStateListOf<String>().apply { addAll(readStringList("projects")) }
+            }
+            val libraryUris = remember {
+                mutableStateListOf<String>().apply { addAll(readStringList("media_uris")) }
+            }
+            val projectMedia = remember {
+                mutableStateMapOf<String, MutableList<String>>().apply {
+                    readProjectMedia().forEach { (name, uris) ->
+                        put(name, mutableStateListOf<String>().apply { addAll(uris) })
+                    }
                 }
             }
-            val mediaUris = remember {
-                mutableStateListOf<String>().apply {
-                    addAll(readStringList("media_uris"))
-                }
-            }
+            var activeProject by remember { mutableStateOf<String?>(null) }
+
             val mediaPicker = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.OpenMultipleDocuments()
             ) { selectedUris ->
                 selectedUris.forEach { uri ->
                     try {
                         contentResolver.takePersistableUriPermission(
-                            uri,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
                         )
                     } catch (_: SecurityException) {
-                        // Some document providers do not offer persistable permissions.
+                        // Some providers do not support persistable URI permissions.
                     }
                     val value = uri.toString()
-                    if (value !in mediaUris) mediaUris.add(value)
+                    if (value !in libraryUris) libraryUris.add(value)
+                    activeProject?.let { name ->
+                        val items = projectMedia[name]
+                            ?: mutableStateListOf<String>().also { projectMedia[name] = it }
+                        if (value !in items) items.add(value)
+                    }
                 }
-                saveStringList("media_uris", mediaUris)
+                saveStringList("media_uris", libraryUris)
+                saveProjectMedia(projectMedia)
             }
 
             LumenTheme {
-                LumenDashboard(
-                    projectNames = projects,
-                    mediaCount = mediaUris.size,
-                    onCreateProject = { name ->
-                        if (name !in projects) {
-                            projects.add(0, name)
-                            saveStringList("projects", projects)
+                val currentProject = activeProject
+                if (currentProject == null) {
+                    LumenDashboard(
+                        projectNames = projects,
+                        mediaCount = libraryUris.size,
+                        onCreateProject = { name ->
+                            if (name !in projects) {
+                                projects.add(0, name)
+                                projectMedia[name] = mutableStateListOf()
+                                saveStringList("projects", projects)
+                                saveProjectMedia(projectMedia)
+                            }
+                        },
+                        onOpenMedia = {
+                            mediaPicker.launch(arrayOf("video/*", "audio/*", "image/*"))
+                        },
+                        onOpenProject = { activeProject = it }
+                    )
+                } else {
+                    LumenEditor(
+                        projectName = currentProject,
+                        mediaUris = projectMedia[currentProject].orEmpty(),
+                        onBack = { activeProject = null },
+                        onImportMedia = {
+                            mediaPicker.launch(arrayOf("video/*", "audio/*", "image/*"))
+                        },
+                        onRemoveMedia = { uri ->
+                            projectMedia[currentProject]?.remove(uri)
+                            saveProjectMedia(projectMedia)
                         }
-                    },
-                    onOpenMedia = {
-                        mediaPicker.launch(arrayOf("video/*", "audio/*", "image/*"))
-                    }
-                )
+                    )
+                }
             }
         }
     }
@@ -82,7 +115,34 @@ class MainActivity : ComponentActivity() {
 
     private fun saveStringList(key: String, values: List<String>) {
         val json = JSONArray()
-        values.forEach { value -> json.put(value) }
+        values.forEach { json.put(it) }
         preferences.edit().putString(key, json.toString()).apply()
+    }
+
+    private fun readProjectMedia(): Map<String, List<String>> {
+        val raw = preferences.getString("project_media", null) ?: return emptyMap()
+        return try {
+            val json = JSONObject(raw)
+            buildMap {
+                val keys = json.keys()
+                while (keys.hasNext()) {
+                    val name = keys.next()
+                    val array = json.optJSONArray(name) ?: JSONArray()
+                    put(name, List(array.length()) { index -> array.getString(index) })
+                }
+            }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun saveProjectMedia(values: Map<String, List<String>>) {
+        val json = JSONObject()
+        values.forEach { (name, uris) ->
+            val array = JSONArray()
+            uris.forEach { array.put(it) }
+            json.put(name, array)
+        }
+        preferences.edit().putString("project_media", json.toString()).apply()
     }
 }
