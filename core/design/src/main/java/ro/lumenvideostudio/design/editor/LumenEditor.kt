@@ -28,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -434,7 +436,7 @@ private fun ClipThumbnail(uri: String, modifier: Modifier = Modifier) {
                 }
             } else {
                 try {
-                    context.contentResolver.openInputStream(parsed)?.use(BitmapFactory::decodeStream)
+                    context.contentResolver.openInputStream(parsed)?.use { stream -> BitmapFactory.decodeStream(stream) }
                 } catch (_: Exception) {
                     null
                 }
@@ -445,7 +447,7 @@ private fun ClipThumbnail(uri: String, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center) {
         if (bitmap != null) {
             Image(bitmap!!.asImageBitmap(), contentDescription = "Miniatură media",
-                modifier = Modifier.fillMaxSize())
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
             Text(if (uri.contains("/audio/")) "♫" else "▶",
                 color = Color(0xFFFFB947), fontSize = 20.sp)
