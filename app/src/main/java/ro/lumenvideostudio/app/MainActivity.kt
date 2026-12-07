@@ -4,6 +4,8 @@ import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
+import java.io.File
+import java.io.FileInputStream
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -16,6 +18,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import dagger.hilt.android.AndroidEntryPoint
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
 import org.json.JSONArray
 import org.json.JSONObject
 import ro.lumenvideostudio.design.LumenTheme
@@ -62,6 +71,21 @@ class MainActivity : ComponentActivity() {
             }
             var activeProject by remember { mutableStateOf<String?>(null) }
             var selectedVideoUri by remember { mutableStateOf<String?>(null) }
+            var pendingExportClips by remember { mutableStateOf<List<StoredTimelineClip>>(emptyList()) }
+            var exportStatus by remember { mutableStateOf("") }
+
+            val exportPicker = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument("video/mp4")
+            ) { destination ->
+                if (destination != null) {
+                    exportTimeline(
+                        clips = pendingExportClips,
+                        destination = destination,
+                        onComplete = { exportStatus = "Export finalizat. Videoclipul a fost salvat." },
+                        onError = { message -> exportStatus = "Export eșuat: $message" }
+                    )
+                }
+            }
 
             val mediaPicker = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -142,6 +166,13 @@ class MainActivity : ComponentActivity() {
                         onSelectTimelineClip = { uri ->
                             if (isVideoUri(uri)) selectedVideoUri = uri
                         },
+                        onExportTimeline = {
+                            pendingExportClips = timeline.toList()
+                            exportStatus = "Alege locația pentru fișierul MP4..."
+                            val safeName = currentProject.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                            exportPicker.launch("${safeName}_montaj.mp4")
+                        },
+                        exportStatus = exportStatus,
                         onAddToTimeline = { uri ->
                             if (timeline.none { it.uri == uri }) {
                                 val type = mediaType(uri)
@@ -208,6 +239,104 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+    }
+
+
+    @OptIn(UnstableApi::class)
+    private fun exportTimeline(
+        clips: List<StoredTimelineClip>,
+        destination: Uri,
+        onComplete: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val visualItems = clips.filter {
+            it.mediaType == "VIDEO" || it.mediaType == "IMAGE"
+        }.map { clip ->
+            val mediaItem = if (clip.mediaType == "IMAGE") {
+                MediaItem.Builder()
+                    .setUri(Uri.parse(clip.uri))
+                    .setImageDurationMs((clip.trimEndMs - clip.trimStartMs).coerceAtLeast(1L))
+                    .build()
+            } else {
+                val clipping = MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(clip.trimStartMs.coerceAtLeast(0L))
+                    .setEndPositionMs(clip.trimEndMs.coerceAtLeast(clip.trimStartMs + 1L))
+                    .build()
+                MediaItem.Builder()
+                    .setUri(Uri.parse(clip.uri))
+                    .setClippingConfiguration(clipping)
+                    .build()
+            }
+            EditedMediaItem.Builder(mediaItem)
+                .apply { if (clip.mediaType == "IMAGE") setFrameRate(30) }
+                .build()
+        }
+
+        if (visualItems.isEmpty()) {
+            onError("Adaugă cel puțin un videoclip sau o imagine pe pista VIDEO.")
+            return
+        }
+
+        val sequences = mutableListOf<EditedMediaItemSequence>()
+        sequences += EditedMediaItemSequence.withAudioAndVideoFrom(visualItems)
+
+        val audioItems = clips.filter { it.mediaType == "AUDIO" && it.trimEndMs > it.trimStartMs }
+            .map { clip ->
+                val mediaItem = MediaItem.Builder()
+                    .setUri(Uri.parse(clip.uri))
+                    .setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(clip.trimStartMs.coerceAtLeast(0L))
+                            .setEndPositionMs(clip.trimEndMs)
+                            .build()
+                    )
+                    .build()
+                EditedMediaItem.Builder(mediaItem).build()
+            }
+        if (audioItems.isNotEmpty()) {
+            sequences += EditedMediaItemSequence.withAudioFrom(audioItems)
+        }
+
+        val composition = Composition.Builder(sequences).build()
+        val outputFile = File(cacheDir, "lumen_export_${System.currentTimeMillis()}.mp4")
+        val transformer = Transformer.Builder(this)
+            .addListener(object : Transformer.Listener {
+                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                    Thread {
+                        try {
+                            val output = contentResolver.openOutputStream(destination)
+                                ?: throw IllegalStateException("Nu s-a putut deschide fișierul ales.")
+                            output.use { stream ->
+                                FileInputStream(outputFile).use { input -> input.copyTo(stream) }
+                            }
+                            outputFile.delete()
+                            runOnUiThread(onComplete)
+                        } catch (exception: Exception) {
+                            outputFile.delete()
+                            runOnUiThread {
+                                onError(exception.localizedMessage ?: "Nu s-a putut salva fișierul.")
+                            }
+                        }
+                    }.start()
+                }
+
+                override fun onError(
+                    composition: Composition,
+                    exportResult: ExportResult,
+                    exportException: androidx.media3.transformer.ExportException
+                ) {
+                    outputFile.delete()
+                    onError(exportException.localizedMessage ?: "Eroare la procesarea media.")
+                }
+            })
+            .build()
+
+        try {
+            transformer.start(composition, outputFile.absolutePath)
+        } catch (exception: Exception) {
+            outputFile.delete()
+            onError(exception.localizedMessage ?: "Nu s-a putut porni exportul.")
         }
     }
 
