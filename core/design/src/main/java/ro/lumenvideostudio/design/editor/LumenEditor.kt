@@ -79,7 +79,9 @@ fun LumenEditor(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF101820))
         ) {
             Box(Modifier.fillMaxSize()) {
-                if (selectedVideoUri != null) {
+                if (selectedVideoUri != null || timelineClips.any {
+                        it.mediaType == "VIDEO" || it.mediaType == "IMAGE"
+                    }) {
                     videoPreview()
                 } else {
                     Column(
