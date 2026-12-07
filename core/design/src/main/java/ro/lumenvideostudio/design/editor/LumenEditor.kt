@@ -45,6 +45,7 @@ fun LumenEditor(
     onMoveTimelineClip: (String, Int) -> Unit,
     onExportTimeline: () -> Unit,
     exportStatus: String,
+    exporting: Boolean,
     onBack: () -> Unit,
     onImportMedia: () -> Unit,
     onRemoveMedia: (String) -> Unit
@@ -165,8 +166,8 @@ fun LumenEditor(
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = onExportTimeline,
-                        enabled = videoClips.isNotEmpty() || imageClips.isNotEmpty()
-                    ) { Text("Exportă MP4") }
+                        enabled = !exporting && (videoClips.isNotEmpty() || imageClips.isNotEmpty())
+                    ) { Text(if (exporting) "Export..." else "Exportă MP4") }
                 }
             }
             if (exportStatus.isNotBlank()) {
