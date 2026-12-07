@@ -292,7 +292,11 @@ class MainActivity : ComponentActivity() {
                         val type = item.optString("mediaType", legacyType)
                         val duration = item.optLong("durationMs", if (type == "IMAGE") 5_000L else 0L)
                             .coerceAtLeast(0L)
-                        val start = item.optLong("trimStartMs", 0L).coerceIn(0L, duration)
+                        val start = if (duration > 0L) {
+                            item.optLong("trimStartMs", 0L).coerceIn(0L, duration - 1L)
+                        } else {
+                            0L
+                        }
                         val end = if (duration > 0L) {
                             item.optLong("trimEndMs", duration).coerceIn(start + 1L, duration)
                         } else {
