@@ -35,7 +35,9 @@ private data class StoredTimelineClip(
     val durationMs: Long,
     val trimStartMs: Long = 0L,
     val trimEndMs: Long = durationMs,
-    val rotationDegrees: Int = 0
+    val rotationDegrees: Int = 0,
+    val brightness: Float = 0f,
+    val contrast: Float = 0f
 )
 
 @AndroidEntryPoint
@@ -178,7 +180,9 @@ class MainActivity : ComponentActivity() {
                                         durationMs = it.durationMs,
                                         trimStartMs = it.trimStartMs,
                                         trimEndMs = it.trimEndMs,
-                                        rotationDegrees = it.rotationDegrees
+                                        rotationDegrees = it.rotationDegrees,
+                                        brightness = it.brightness,
+                                        contrast = it.contrast
                                     )
                                 }
                             )
@@ -190,7 +194,9 @@ class MainActivity : ComponentActivity() {
                                 durationMs = it.durationMs,
                                 trimStartMs = it.trimStartMs,
                                 trimEndMs = it.trimEndMs,
-                    rotationDegrees = it.rotationDegrees
+                    rotationDegrees = it.rotationDegrees,
+                    brightness = it.brightness,
+                    contrast = it.contrast
                 )
                         },
                         onSelectVideo = { selectedVideoUri = it },
@@ -240,6 +246,16 @@ class MainActivity : ComponentActivity() {
                             if (index >= 0 && timeline[index].mediaType != "AUDIO") {
                                 val clip = timeline[index]
                                 timeline[index] = clip.copy(rotationDegrees = (clip.rotationDegrees + 90) % 360)
+                                saveProjectTimelines(projectTimelines)
+                            }
+                        },
+                        onAdjustTimelineClip = { uri, brightness, contrast ->
+                            val index = timeline.indexOfFirst { it.uri == uri }
+                            if (index >= 0 && timeline[index].mediaType != "AUDIO") {
+                                timeline[index] = timeline[index].copy(
+                                    brightness = brightness.coerceIn(-1f, 1f),
+                                    contrast = contrast.coerceIn(-1f, 1f)
+                                )
                                 saveProjectTimelines(projectTimelines)
                             }
                         },
@@ -462,7 +478,9 @@ class MainActivity : ComponentActivity() {
                             0L
                         }
                         val rotation = item.optInt("rotationDegrees", 0).let { ((it % 360) + 360) % 360 }
-                        StoredTimelineClip(uri, type, duration, start, end, rotation)
+                        val brightness = item.optDouble("brightness", 0.0).toFloat().coerceIn(-1f, 1f)
+                        val contrast = item.optDouble("contrast", 0.0).toFloat().coerceIn(-1f, 1f)
+                        StoredTimelineClip(uri, type, duration, start, end, rotation, brightness, contrast)
                     })
                 }
             }
@@ -486,6 +504,8 @@ class MainActivity : ComponentActivity() {
                         .put("trimStartMs", clip.trimStartMs)
                         .put("trimEndMs", clip.trimEndMs)
                         .put("rotationDegrees", clip.rotationDegrees)
+                        .put("brightness", clip.brightness)
+                        .put("contrast", clip.contrast)
                 )
             }
             json.put(project, array)
