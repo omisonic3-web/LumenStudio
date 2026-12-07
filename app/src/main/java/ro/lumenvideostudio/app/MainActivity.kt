@@ -34,7 +34,8 @@ private data class StoredTimelineClip(
     val mediaType: String,
     val durationMs: Long,
     val trimStartMs: Long = 0L,
-    val trimEndMs: Long = durationMs
+    val trimEndMs: Long = durationMs,
+    val rotationDegrees: Int = 0
 )
 
 @AndroidEntryPoint
@@ -176,7 +177,8 @@ class MainActivity : ComponentActivity() {
                                         mediaType = it.mediaType,
                                         durationMs = it.durationMs,
                                         trimStartMs = it.trimStartMs,
-                                        trimEndMs = it.trimEndMs
+                                        trimEndMs = it.trimEndMs,
+                                        rotationDegrees = it.rotationDegrees
                                     )
                                 }
                             )
@@ -187,7 +189,8 @@ class MainActivity : ComponentActivity() {
                                 mediaType = it.mediaType,
                                 durationMs = it.durationMs,
                                 trimStartMs = it.trimStartMs,
-                                trimEndMs = it.trimEndMs
+                                trimEndMs = it.trimEndMs,
+                                        rotationDegrees = it.rotationDegrees
                             )
                         },
                         onSelectVideo = { selectedVideoUri = it },
@@ -230,6 +233,14 @@ class MainActivity : ComponentActivity() {
                                     )
                                     saveProjectTimelines(projectTimelines)
                                 }
+                            }
+                        },
+                        onRotateTimelineClip = { uri ->
+                            val index = timeline.indexOfFirst { it.uri == uri }
+                            if (index >= 0 && timeline[index].mediaType != "AUDIO") {
+                                val clip = timeline[index]
+                                timeline[index] = clip.copy(rotationDegrees = (clip.rotationDegrees + 90) % 360)
+                                saveProjectTimelines(projectTimelines)
                             }
                         },
                         onRemoveTimelineClip = { uri ->
@@ -286,7 +297,8 @@ class MainActivity : ComponentActivity() {
                     mediaType = it.mediaType,
                     durationMs = it.durationMs,
                     trimStartMs = it.trimStartMs,
-                    trimEndMs = it.trimEndMs
+                    trimEndMs = it.trimEndMs,
+                                        rotationDegrees = it.rotationDegrees
                 )
             }
         )
@@ -449,7 +461,8 @@ class MainActivity : ComponentActivity() {
                         } else {
                             0L
                         }
-                        StoredTimelineClip(uri, type, duration, start, end)
+                        val rotation = item.optInt("rotationDegrees", 0).let { ((it % 360) + 360) % 360 }
+                        StoredTimelineClip(uri, type, duration, start, end, rotation)
                     })
                 }
             }
@@ -472,6 +485,7 @@ class MainActivity : ComponentActivity() {
                         .put("durationMs", clip.durationMs)
                         .put("trimStartMs", clip.trimStartMs)
                         .put("trimEndMs", clip.trimEndMs)
+                        .put("rotationDegrees", clip.rotationDegrees)
                 )
             }
             json.put(project, array)
