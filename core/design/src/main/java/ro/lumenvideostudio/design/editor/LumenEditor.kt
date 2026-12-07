@@ -462,7 +462,7 @@ private fun mediaDisplayName(context: Context, rawUri: String): String {
             null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
                 val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0) cursor.getString(index)?.takeIf { it.isNotBlank() }
+                if (index >= 0) cursor.getString(index)?.takeIf { it.isNotBlank() } else null
             } else null
         } ?: (uri.lastPathSegment?.substringAfterLast('/') ?: "Material media")
     } catch (_: Exception) {
