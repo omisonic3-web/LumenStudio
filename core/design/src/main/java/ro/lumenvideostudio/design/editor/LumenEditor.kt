@@ -27,7 +27,9 @@ data class EditorTimelineClip(
     val durationMs: Long,
     val trimStartMs: Long,
     val trimEndMs: Long,
-    val rotationDegrees: Int = 0
+    val rotationDegrees: Int = 0,
+    val brightness: Float = 0f,
+    val contrast: Float = 0f
 )
 
 @Composable
@@ -43,6 +45,7 @@ fun LumenEditor(
     onAddToTimeline: (String) -> Unit,
     onTrimTimelineClip: (String, Long, Long) -> Unit,
     onRotateTimelineClip: (String) -> Unit,
+    onAdjustTimelineClip: (String, Float, Float) -> Unit,
     onRemoveTimelineClip: (String) -> Unit,
     onMoveTimelineClip: (String, Int) -> Unit,
     onExportTimeline: () -> Unit,
@@ -227,7 +230,8 @@ fun LumenEditor(
                             onTrim = { start, end ->
                                 onTrimTimelineClip(selectedClip.uri, start, end)
                             },
-                            onRotate = { onRotateTimelineClip(selectedClip.uri) }
+                            onRotate = { onRotateTimelineClip(selectedClip.uri) },
+                            onAdjust = { brightness, contrast -> onAdjustTimelineClip(selectedClip.uri, brightness, contrast) }
                         )
                     }
                 }
@@ -240,7 +244,8 @@ fun LumenEditor(
 private fun TrimControls(
     clip: EditorTimelineClip,
     onTrim: (Long, Long) -> Unit,
-    onRotate: () -> Unit
+    onRotate: () -> Unit,
+    onAdjust: (Float, Float) -> Unit
 ) {
     val duration = clip.durationMs
     val canTrim = duration > 1L
@@ -266,6 +271,18 @@ private fun TrimControls(
         if (clip.mediaType == "VIDEO" || clip.mediaType == "IMAGE") {
             Text("Rotire: ${clip.rotationDegrees}°", color = MaterialTheme.colorScheme.primary,
                 fontSize = 11.sp)
+            Text("AJUSTĂRI VIDEO", color = MaterialTheme.colorScheme.primary,
+                fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            Text("Luminozitate: ${(clip.brightness * 100).toInt()}%",
+                color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp)
+            Slider(value = clip.brightness, onValueChange = { onAdjust(it, clip.contrast) },
+                valueRange = -1f..1f)
+            Text("Contrast: ${(clip.contrast * 100).toInt()}%",
+                color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp)
+            Slider(value = clip.contrast, onValueChange = { onAdjust(clip.brightness, it) },
+                valueRange = -1f..1f)
+            Text("Ajustările se salvează în proiect și se aplică la preview și export.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Durată: ${formatTime(duration)}", color = MaterialTheme.colorScheme.onSurfaceVariant,
