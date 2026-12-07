@@ -42,7 +42,8 @@ data class EditorTimelineClip(
     val trimEndMs: Long,
     val rotationDegrees: Int = 0,
     val brightness: Float = 0f,
-    val contrast: Float = 0f
+    val contrast: Float = 0f,
+    val volume: Float = 1f
 )
 
 @Composable
@@ -59,6 +60,7 @@ fun LumenEditor(
     onTrimTimelineClip: (String, Long, Long) -> Unit,
     onRotateTimelineClip: (String) -> Unit,
     onAdjustTimelineClip: (String, Float, Float) -> Unit,
+    onVolumeTimelineClip: (String, Float) -> Unit,
     onRemoveTimelineClip: (String) -> Unit,
     onMoveTimelineClip: (String, Int) -> Unit,
     onExportTimeline: () -> Unit,
@@ -247,7 +249,8 @@ fun LumenEditor(
                                 onTrimTimelineClip(selectedClip.uri, start, end)
                             },
                             onRotate = { onRotateTimelineClip(selectedClip.uri) },
-                            onAdjust = { brightness, contrast -> onAdjustTimelineClip(selectedClip.uri, brightness, contrast) }
+                            onAdjust = { brightness, contrast -> onAdjustTimelineClip(selectedClip.uri, brightness, contrast) },
+                            onVolume = { volume -> onVolumeTimelineClip(selectedClip.uri, volume) }
                         )
                     }
                 }
@@ -261,7 +264,8 @@ private fun TrimControls(
     clip: EditorTimelineClip,
     onTrim: (Long, Long) -> Unit,
     onRotate: () -> Unit,
-    onAdjust: (Float, Float) -> Unit
+    onAdjust: (Float, Float) -> Unit,
+    onVolume: (Float) -> Unit
 ) {
     val duration = clip.durationMs
     val canTrim = duration > 1L
@@ -283,6 +287,11 @@ private fun TrimControls(
             if (clip.mediaType == "VIDEO" || clip.mediaType == "IMAGE") {
                 OutlinedButton(onClick = onRotate) { Text("Rotește 90°") }
             }
+        }
+        if (clip.mediaType == "AUDIO" || clip.mediaType == "VIDEO") {
+            Text("Volum: ${(clip.volume * 100).toInt()}%",
+                color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp)
+            Slider(value = clip.volume, onValueChange = onVolume, valueRange = 0f..1f)
         }
         if (clip.mediaType == "VIDEO" || clip.mediaType == "IMAGE") {
             Text("Rotire: ${clip.rotationDegrees}°", color = MaterialTheme.colorScheme.primary,
