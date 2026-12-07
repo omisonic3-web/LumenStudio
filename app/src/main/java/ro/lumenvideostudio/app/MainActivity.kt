@@ -324,7 +324,8 @@ class MainActivity : ComponentActivity() {
                     durationMs = it.durationMs,
                     trimStartMs = it.trimStartMs,
                     trimEndMs = it.trimEndMs,
-                    rotationDegrees = it.rotationDegrees
+                    rotationDegrees = it.rotationDegrees,
+                    volume = it.volume
                 )
             }
         )
