@@ -13,12 +13,16 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import dagger.hilt.android.AndroidEntryPoint
 import org.json.JSONArray
 import org.json.JSONObject
 import ro.lumenvideostudio.design.LumenTheme
 import ro.lumenvideostudio.design.dashboard.LumenDashboard
+import ro.lumenvideostudio.design.editor.EditorTimelineClip
 import ro.lumenvideostudio.design.editor.LumenEditor
+
+private data class StoredTimelineClip(val uri: String, val isVideo: Boolean)
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -39,6 +43,13 @@ class MainActivity : ComponentActivity() {
                 mutableStateMapOf<String, MutableList<String>>().apply {
                     readProjectMedia().forEach { (name, uris) ->
                         put(name, mutableStateListOf<String>().apply { addAll(uris) })
+                    }
+                }
+            }
+            val projectTimelines = remember {
+                mutableStateMapOf<String, SnapshotStateList<StoredTimelineClip>>().apply {
+                    readProjectTimelines().forEach { (name, clips) ->
+                        put(name, mutableStateListOf<StoredTimelineClip>().apply { addAll(clips) })
                     }
                 }
             }
@@ -81,8 +92,10 @@ class MainActivity : ComponentActivity() {
                             if (name !in projects) {
                                 projects.add(0, name)
                                 projectMedia[name] = mutableStateListOf()
+                                projectTimelines[name] = mutableStateListOf()
                                 saveStringList("projects", projects)
                                 saveProjectMedia(projectMedia)
+                                saveProjectTimelines(projectTimelines)
                             }
                         },
                         onOpenMedia = {
@@ -94,13 +107,44 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 } else {
+                    val timeline = projectTimelines[currentProject]
+                        ?: mutableStateListOf<StoredTimelineClip>().also {
+                            projectTimelines[currentProject] = it
+                        }
                     LumenEditor(
                         projectName = currentProject,
                         mediaUris = projectMedia[currentProject].orEmpty(),
                         videoUris = projectMedia[currentProject].orEmpty().filter(::isVideoUri),
                         selectedVideoUri = selectedVideoUri,
                         videoPreview = { LumenVideoPreview(selectedVideoUri) },
+                        timelineClips = timeline.map { EditorTimelineClip(it.uri, it.isVideo) },
                         onSelectVideo = { selectedVideoUri = it },
+                        onAddToTimeline = { uri ->
+                            if (timeline.none { it.uri == uri }) {
+                                timeline.add(StoredTimelineClip(uri, isVideoUri(uri)))
+                                saveProjectTimelines(projectTimelines)
+                            }
+                        },
+                        onRemoveTimelineClip = { uri ->
+                            timeline.removeAll { it.uri == uri }
+                            saveProjectTimelines(projectTimelines)
+                        },
+                        onMoveTimelineClip = { uri, direction ->
+                            val currentIndex = timeline.indexOfFirst { it.uri == uri }
+                            if (currentIndex >= 0) {
+                                val sameTrackIndices = timeline.indices.filter {
+                                    timeline[it].isVideo == timeline[currentIndex].isVideo
+                                }
+                                val position = sameTrackIndices.indexOf(currentIndex)
+                                val targetPosition = position + direction
+                                if (targetPosition in sameTrackIndices.indices) {
+                                    val targetIndex = sameTrackIndices[targetPosition]
+                                    val item = timeline.removeAt(currentIndex)
+                                    timeline.add(targetIndex, item)
+                                    saveProjectTimelines(projectTimelines)
+                                }
+                            }
+                        },
                         onBack = { activeProject = null; selectedVideoUri = null },
                         onImportMedia = {
                             mediaPicker.launch(arrayOf("video/*", "audio/*", "image/*"))
@@ -110,7 +154,9 @@ class MainActivity : ComponentActivity() {
                             if (selectedVideoUri == uri) {
                                 selectedVideoUri = projectMedia[currentProject]?.firstOrNull(::isVideoUri)
                             }
+                            timeline.removeAll { it.uri == uri }
                             saveProjectMedia(projectMedia)
+                            saveProjectTimelines(projectTimelines)
                         }
                     )
                 }
@@ -162,5 +208,39 @@ class MainActivity : ComponentActivity() {
             json.put(name, array)
         }
         preferences.edit().putString("project_media", json.toString()).apply()
+    }
+
+    private fun readProjectTimelines(): Map<String, List<StoredTimelineClip>> {
+        val raw = preferences.getString("project_timelines", null) ?: return emptyMap()
+        return try {
+            val json = JSONObject(raw)
+            buildMap {
+                val keys = json.keys()
+                while (keys.hasNext()) {
+                    val project = keys.next()
+                    val array = json.optJSONArray(project) ?: JSONArray()
+                    put(project, List(array.length()) { index ->
+                        val item = array.getJSONObject(index)
+                        StoredTimelineClip(item.getString("uri"), item.optBoolean("isVideo"))
+                    })
+                }
+            }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun saveProjectTimelines(
+        values: Map<String, SnapshotStateList<StoredTimelineClip>>
+    ) {
+        val json = JSONObject()
+        values.forEach { (project, clips) ->
+            val array = JSONArray()
+            clips.forEach { clip ->
+                array.put(JSONObject().put("uri", clip.uri).put("isVideo", clip.isVideo))
+            }
+            json.put(project, array)
+        }
+        preferences.edit().putString("project_timelines", json.toString()).apply()
     }
 }
