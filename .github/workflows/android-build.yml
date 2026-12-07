@@ -1,5 +1,5 @@
 name: Android build
-# CI validation for LumenStudio feature branches and editor UI updates and media query fix and audio volume controls
+# CI validation for LumenStudio feature branches and editor UI updates and media query fix and audio volume controls and export mapping
 
 on:
   push:
