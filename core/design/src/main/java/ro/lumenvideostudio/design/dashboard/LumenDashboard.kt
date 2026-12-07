@@ -21,10 +21,12 @@ fun LumenDashboard(
     mediaCount: Int,
     onCreateProject: (String) -> Unit,
     onOpenMedia: () -> Unit,
-    onOpenProject: (String) -> Unit
+    onOpenProject: (String) -> Unit,
+    onDeleteProject: (String) -> Unit
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf("") }
+    var projectToDelete by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -219,7 +221,7 @@ fun LumenDashboard(
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
-                            Column {
+                            Column(Modifier.weight(1f)) {
                                 Text(
                                     name,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -230,6 +232,9 @@ fun LumenDashboard(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 11.sp
                                 )
+                            }
+                            TextButton(onClick = { projectToDelete = name }) {
+                                Text("Șterge", color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -283,6 +288,31 @@ fun LumenDashboard(
                     }
                 ) {
                     Text("Anulează")
+                }
+            }
+        )
+    }
+
+    projectToDelete?.let { name ->
+        AlertDialog(
+            onDismissRequest = { projectToDelete = null },
+            title = { Text("Ștergi proiectul?") },
+            text = {
+                Text("Proiectul „$name” și timeline-ul său vor fi șterse. Fișierele originale din biblioteca media nu vor fi șterse.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteProject(name)
+                        projectToDelete = null
+                    }
+                ) {
+                    Text("Șterge proiectul", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { projectToDelete = null }) {
+                    Text("Păstrează")
                 }
             }
         )
