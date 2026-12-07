@@ -18,11 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import dagger.hilt.android.AndroidEntryPoint
-import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
-import androidx.media3.transformer.EditedMediaItem
-import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import org.json.JSONArray
@@ -78,12 +75,15 @@ class MainActivity : ComponentActivity() {
                 contract = ActivityResultContracts.CreateDocument("video/mp4")
             ) { destination ->
                 if (destination != null) {
+                    exportStatus = "Export în curs..."
                     exportTimeline(
                         clips = pendingExportClips,
                         destination = destination,
                         onComplete = { exportStatus = "Export finalizat. Videoclipul a fost salvat." },
                         onError = { message -> exportStatus = "Export eșuat: $message" }
                     )
+                } else {
+                    exportStatus = ""
                 }
             }
 
@@ -287,7 +287,7 @@ class MainActivity : ComponentActivity() {
                                 FileInputStream(outputFile).use { input -> input.copyTo(stream) }
                             }
                             outputFile.delete()
-                            runOnUiThread(onComplete)
+                            runOnUiThread { onComplete() }
                         } catch (exception: Exception) {
                             outputFile.delete()
                             runOnUiThread {
