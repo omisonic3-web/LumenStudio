@@ -121,7 +121,14 @@ class MainActivity : ComponentActivity() {
                         mediaUris = projectMedia[currentProject].orEmpty(),
                         videoUris = projectMedia[currentProject].orEmpty().filter(::isVideoUri),
                         selectedVideoUri = selectedVideoUri,
-                        videoPreview = { LumenVideoPreview(selectedVideoUri) },
+                        videoPreview = {
+                            val previewClip = timeline.firstOrNull { it.uri == selectedVideoUri }
+                            LumenVideoPreview(
+                                videoUri = selectedVideoUri,
+                                trimStartMs = previewClip?.trimStartMs ?: 0L,
+                                trimEndMs = previewClip?.trimEndMs ?: 0L
+                            )
+                        },
                         timelineClips = timeline.map {
                             EditorTimelineClip(
                                 uri = it.uri,
@@ -132,6 +139,9 @@ class MainActivity : ComponentActivity() {
                             )
                         },
                         onSelectVideo = { selectedVideoUri = it },
+                        onSelectTimelineClip = { uri ->
+                            if (isVideoUri(uri)) selectedVideoUri = uri
+                        },
                         onAddToTimeline = { uri ->
                             if (timeline.none { it.uri == uri }) {
                                 val type = mediaType(uri)
