@@ -15,16 +15,30 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 
 @Composable
-fun LumenVideoPreview(videoUri: String?) {
+fun LumenVideoPreview(
+    videoUri: String?,
+    trimStartMs: Long = 0L,
+    trimEndMs: Long = 0L
+) {
     val context = LocalContext.current
     if (videoUri == null) {
         Box(Modifier.fillMaxSize())
         return
     }
 
-    val player = remember(videoUri) {
+    val player = remember(videoUri, trimStartMs, trimEndMs) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(Uri.parse(videoUri)))
+            val clipping = MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs(trimStartMs.coerceAtLeast(0L))
+                .apply {
+                    if (trimEndMs > trimStartMs) setEndPositionMs(trimEndMs)
+                }
+                .build()
+            val item = MediaItem.Builder()
+                .setUri(Uri.parse(videoUri))
+                .setClippingConfiguration(clipping)
+                .build()
+            setMediaItem(item)
             prepare()
             playWhenReady = false
         }
