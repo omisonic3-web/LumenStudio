@@ -10,6 +10,8 @@ import androidx.media3.transformer.Effects
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
+import androidx.media3.common.C
+import androidx.media3.common.audio.GainProcessor
 
 data class TimelineCompositionClip(
     val uri: String,
@@ -19,7 +21,8 @@ data class TimelineCompositionClip(
     val trimEndMs: Long,
     val rotationDegrees: Int = 0,
     val brightness: Float = 0f,
-    val contrast: Float = 0f
+    val contrast: Float = 0f,
+    val volume: Float = 1f
 )
 
 @OptIn(UnstableApi::class)
@@ -58,8 +61,16 @@ fun buildTimelineComposition(
             if (clip.brightness != 0f) add(Brightness(clip.brightness.coerceIn(-1f, 1f)))
             if (clip.contrast != 0f) add(Contrast(clip.contrast.coerceIn(-1f, 1f)))
         }
-        if (videoEffects.isNotEmpty()) {
-            editedBuilder.setEffects(Effects(emptyList(), videoEffects))
+        val audioProcessors = if (clip.mediaType == "VIDEO" && clip.volume < 0.999f) {
+            listOf(GainProcessor(object : GainProcessor.GainProvider {
+                override fun getGainFactorAtSamplePosition(samplePosition: Long, sampleRate: Int): Float =
+                    clip.volume.coerceIn(0f, 1f)
+                override fun isUnityUntil(samplePosition: Long, sampleRate: Int): Long =
+                    if (clip.volume >= 0.999f) C.TIME_END_OF_SOURCE else C.TIME_UNSET
+            }))
+        } else emptyList()
+        if (videoEffects.isNotEmpty() || audioProcessors.isNotEmpty()) {
+            editedBuilder.setEffects(Effects(audioProcessors, videoEffects))
         }
         if (clip.mediaType == "IMAGE") {
             editedBuilder.setFrameRate(30)
@@ -89,6 +100,17 @@ fun buildTimelineComposition(
             )
         }
         val editedBuilder = EditedMediaItem.Builder(mediaItemBuilder.build())
+        if (clip.volume < 0.999f) {
+            editedBuilder.setEffects(Effects(
+                listOf(GainProcessor(object : GainProcessor.GainProvider {
+                    override fun getGainFactorAtSamplePosition(samplePosition: Long, sampleRate: Int): Float =
+                        clip.volume.coerceIn(0f, 1f)
+                    override fun isUnityUntil(samplePosition: Long, sampleRate: Int): Long =
+                        if (clip.volume >= 0.999f) C.TIME_END_OF_SOURCE else C.TIME_UNSET
+                })),
+                emptyList()
+            ))
+        }
         if (clip.durationMs > 0L) {
             editedBuilder.setDurationUs(clip.durationMs * 1_000L)
         }
