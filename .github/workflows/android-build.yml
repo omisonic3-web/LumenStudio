@@ -1,4 +1,5 @@
 name: Android build
+# CI validation for LumenStudio feature branches
 
 on:
   push:
