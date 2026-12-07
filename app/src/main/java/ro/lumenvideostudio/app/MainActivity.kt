@@ -1,6 +1,7 @@
 package ro.lumenvideostudio.app
 
 import android.content.Intent
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -22,7 +23,13 @@ import ro.lumenvideostudio.design.dashboard.LumenDashboard
 import ro.lumenvideostudio.design.editor.EditorTimelineClip
 import ro.lumenvideostudio.design.editor.LumenEditor
 
-private data class StoredTimelineClip(val uri: String, val isVideo: Boolean)
+private data class StoredTimelineClip(
+    val uri: String,
+    val mediaType: String,
+    val durationMs: Long,
+    val trimStartMs: Long = 0L,
+    val trimEndMs: Long = durationMs
+)
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -69,9 +76,7 @@ class MainActivity : ComponentActivity() {
                     }
                     val value = uri.toString()
                     if (value !in libraryUris) libraryUris.add(value)
-                    if (contentResolver.getType(uri)?.startsWith("video/") == true) {
-                        selectedVideoUri = value
-                    }
+                    if (isVideoUri(value)) selectedVideoUri = value
                     activeProject?.let { name ->
                         val items = projectMedia[name]
                             ?: mutableStateListOf<String>().also { projectMedia[name] = it }
@@ -117,12 +122,44 @@ class MainActivity : ComponentActivity() {
                         videoUris = projectMedia[currentProject].orEmpty().filter(::isVideoUri),
                         selectedVideoUri = selectedVideoUri,
                         videoPreview = { LumenVideoPreview(selectedVideoUri) },
-                        timelineClips = timeline.map { EditorTimelineClip(it.uri, it.isVideo) },
+                        timelineClips = timeline.map {
+                            EditorTimelineClip(
+                                uri = it.uri,
+                                mediaType = it.mediaType,
+                                durationMs = it.durationMs,
+                                trimStartMs = it.trimStartMs,
+                                trimEndMs = it.trimEndMs
+                            )
+                        },
                         onSelectVideo = { selectedVideoUri = it },
                         onAddToTimeline = { uri ->
                             if (timeline.none { it.uri == uri }) {
-                                timeline.add(StoredTimelineClip(uri, isVideoUri(uri)))
+                                val type = mediaType(uri)
+                                val duration = mediaDurationMs(uri, type)
+                                timeline.add(
+                                    StoredTimelineClip(
+                                        uri = uri,
+                                        mediaType = type,
+                                        durationMs = duration,
+                                        trimEndMs = duration
+                                    )
+                                )
                                 saveProjectTimelines(projectTimelines)
+                            }
+                        },
+                        onTrimTimelineClip = { uri, startMs, endMs ->
+                            val index = timeline.indexOfFirst { it.uri == uri }
+                            if (index >= 0) {
+                                val clip = timeline[index]
+                                if (clip.durationMs > 0L) {
+                                    val safeStart = startMs.coerceIn(0L, clip.durationMs - 1L)
+                                    val safeEnd = endMs.coerceIn(safeStart + 1L, clip.durationMs)
+                                    timeline[index] = clip.copy(
+                                        trimStartMs = safeStart,
+                                        trimEndMs = safeEnd
+                                    )
+                                    saveProjectTimelines(projectTimelines)
+                                }
                             }
                         },
                         onRemoveTimelineClip = { uri ->
@@ -133,7 +170,7 @@ class MainActivity : ComponentActivity() {
                             val currentIndex = timeline.indexOfFirst { it.uri == uri }
                             if (currentIndex >= 0) {
                                 val sameTrackIndices = timeline.indices.filter {
-                                    timeline[it].isVideo == timeline[currentIndex].isVideo
+                                    timeline[it].mediaType == timeline[currentIndex].mediaType
                                 }
                                 val position = sameTrackIndices.indexOf(currentIndex)
                                 val targetPosition = position + direction
@@ -164,8 +201,37 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun isVideoUri(value: String): Boolean =
-        contentResolver.getType(Uri.parse(value))?.startsWith("video/") == true
+    private fun mediaType(value: String): String {
+        val mimeType = contentResolver.getType(Uri.parse(value)).orEmpty()
+        return when {
+            mimeType.startsWith("video/") -> "VIDEO"
+            mimeType.startsWith("audio/") -> "AUDIO"
+            mimeType.startsWith("image/") -> "IMAGE"
+            else -> "OTHER"
+        }
+    }
+
+    private fun isVideoUri(value: String): Boolean = mediaType(value) == "VIDEO"
+
+    private fun mediaDurationMs(value: String, type: String): Long {
+        if (type == "IMAGE") return 5_000L
+        if (type != "VIDEO" && type != "AUDIO") return 0L
+
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(this, Uri.parse(value))
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+        } catch (_: Exception) {
+            0L
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: RuntimeException) {
+                // Ignore provider cleanup errors.
+            }
+        }
+    }
 
     private fun readStringList(key: String): List<String> {
         val raw = preferences.getString(key, null) ?: return emptyList()
@@ -221,7 +287,18 @@ class MainActivity : ComponentActivity() {
                     val array = json.optJSONArray(project) ?: JSONArray()
                     put(project, List(array.length()) { index ->
                         val item = array.getJSONObject(index)
-                        StoredTimelineClip(item.getString("uri"), item.optBoolean("isVideo"))
+                        val uri = item.getString("uri")
+                        val legacyType = if (item.optBoolean("isVideo")) "VIDEO" else "AUDIO"
+                        val type = item.optString("mediaType", legacyType)
+                        val duration = item.optLong("durationMs", if (type == "IMAGE") 5_000L else 0L)
+                            .coerceAtLeast(0L)
+                        val start = item.optLong("trimStartMs", 0L).coerceIn(0L, duration)
+                        val end = if (duration > 0L) {
+                            item.optLong("trimEndMs", duration).coerceIn(start + 1L, duration)
+                        } else {
+                            0L
+                        }
+                        StoredTimelineClip(uri, type, duration, start, end)
                     })
                 }
             }
@@ -237,7 +314,14 @@ class MainActivity : ComponentActivity() {
         values.forEach { (project, clips) ->
             val array = JSONArray()
             clips.forEach { clip ->
-                array.put(JSONObject().put("uri", clip.uri).put("isVideo", clip.isVideo))
+                array.put(
+                    JSONObject()
+                        .put("uri", clip.uri)
+                        .put("mediaType", clip.mediaType)
+                        .put("durationMs", clip.durationMs)
+                        .put("trimStartMs", clip.trimStartMs)
+                        .put("trimEndMs", clip.trimEndMs)
+                )
             }
             json.put(project, array)
         }
