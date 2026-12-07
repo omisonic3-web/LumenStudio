@@ -6,13 +6,16 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
+import androidx.media3.effect.ScaleAndRotateTransformation
 
 data class TimelineCompositionClip(
     val uri: String,
     val mediaType: String,
     val durationMs: Long,
     val trimStartMs: Long,
-    val trimEndMs: Long
+    val trimEndMs: Long,
+    val rotationDegrees: Int = 0
 )
 
 @OptIn(UnstableApi::class)
@@ -43,6 +46,12 @@ fun buildTimelineComposition(
             builder.build()
         }
         val editedBuilder = EditedMediaItem.Builder(mediaItem)
+        if (clip.rotationDegrees % 360 != 0) {
+            val rotateEffect = ScaleAndRotateTransformation.Builder()
+                .setRotationDegrees(clip.rotationDegrees.toFloat())
+                .build()
+            editedBuilder.setEffects(Effects(emptyList(), listOf(rotateEffect)))
+        }
         if (clip.mediaType == "IMAGE") {
             editedBuilder.setFrameRate(30)
         } else if (clip.durationMs > 0L) {
