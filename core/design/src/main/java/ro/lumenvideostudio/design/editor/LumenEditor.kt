@@ -38,6 +38,7 @@ fun LumenEditor(
     videoPreview: @Composable () -> Unit,
     timelineClips: List<EditorTimelineClip>,
     onSelectVideo: (String) -> Unit,
+    onSelectTimelineClip: (String) -> Unit,
     onAddToTimeline: (String) -> Unit,
     onTrimTimelineClip: (String, Long, Long) -> Unit,
     onRemoveTimelineClip: (String) -> Unit,
@@ -164,7 +165,7 @@ fun LumenEditor(
                         title = "VIDEO",
                         clips = videoClips,
                         selectedUri = selectedClip?.uri,
-                        onSelect = { selectedClipUri = it },
+                        onSelect = { selectedClipUri = it; onSelectTimelineClip(it) },
                         onRemove = onRemoveTimelineClip,
                         onMove = onMoveTimelineClip
                     )
