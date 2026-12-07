@@ -190,8 +190,8 @@ class MainActivity : ComponentActivity() {
                                 durationMs = it.durationMs,
                                 trimStartMs = it.trimStartMs,
                                 trimEndMs = it.trimEndMs,
-                                        rotationDegrees = it.rotationDegrees
-                            )
+                    rotationDegrees = it.rotationDegrees
+                )
                         },
                         onSelectVideo = { selectedVideoUri = it },
                         onSelectTimelineClip = { uri ->
@@ -298,7 +298,7 @@ class MainActivity : ComponentActivity() {
                     durationMs = it.durationMs,
                     trimStartMs = it.trimStartMs,
                     trimEndMs = it.trimEndMs,
-                                        rotationDegrees = it.rotationDegrees
+                    rotationDegrees = it.rotationDegrees
                 )
             }
         )
