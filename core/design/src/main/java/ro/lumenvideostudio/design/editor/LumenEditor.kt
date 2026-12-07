@@ -43,6 +43,8 @@ fun LumenEditor(
     onTrimTimelineClip: (String, Long, Long) -> Unit,
     onRemoveTimelineClip: (String) -> Unit,
     onMoveTimelineClip: (String, Int) -> Unit,
+    onExportTimeline: () -> Unit,
+    exportStatus: String,
     onBack: () -> Unit,
     onImportMedia: () -> Unit,
     onRemoveMedia: (String) -> Unit
@@ -155,8 +157,18 @@ fun LumenEditor(
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("TIMELINE", color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Text("${timelineClips.size} clip(uri)", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${timelineClips.size} clip(uri)", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = onExportTimeline,
+                        enabled = videoClips.isNotEmpty() || imageClips.isNotEmpty()
+                    ) { Text("Exportă MP4") }
+                }
+            }
+            if (exportStatus.isNotBlank()) {
+                Text(exportStatus, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
             }
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
