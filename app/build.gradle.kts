@@ -45,6 +45,7 @@ dependencies {
 
     implementation("androidx.media3:media3-common:1.9.0")
     implementation("androidx.media3:media3-exoplayer:1.9.0")
+    implementation("androidx.media3:media3-ui:1.9.0")
     implementation("androidx.media3:media3-transformer:1.9.0")
 
     implementation("com.google.dagger:hilt-android:2.57.2")
