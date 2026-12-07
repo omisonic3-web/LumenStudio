@@ -35,7 +35,8 @@ fun LumenVideoPreview(
                     mediaType = it.mediaType,
                     durationMs = it.durationMs,
                     trimStartMs = it.trimStartMs,
-                    trimEndMs = it.trimEndMs
+                    trimEndMs = it.trimEndMs,
+                    rotationDegrees = it.rotationDegrees
                 )
             },
             requireKnownDurations = true
