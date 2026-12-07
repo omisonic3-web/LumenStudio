@@ -144,6 +144,14 @@ class MainActivity : ComponentActivity() {
                         onOpenProject = { name ->
                             activeProject = name
                             selectedVideoUri = projectMedia[name]?.firstOrNull(::isVideoUri)
+                        },
+                        onDeleteProject = { name ->
+                            projects.remove(name)
+                            projectMedia.remove(name)
+                            projectTimelines.remove(name)
+                            saveStringList("projects", projects)
+                            saveProjectMedia(projectMedia)
+                            saveProjectTimelines(projectTimelines)
                         }
                     )
                 } else {
