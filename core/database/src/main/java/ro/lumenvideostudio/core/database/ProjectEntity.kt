@@ -1,5 +1,6 @@
 package ro.lumenvideostudio.core.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -41,7 +42,7 @@ data class ClipEntity(
     val brightnessStart: Float = 0f,
     val brightnessEnd: Float = 0f,
     val volumePercent: Int = 100,
-    val mediaType: String = "VIDEO"
+    @ColumnInfo(defaultValue = "'VIDEO'") val mediaType: String = "VIDEO"
 )
 
 @Entity(
