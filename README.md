@@ -12,8 +12,8 @@ Lumen Video Studio is an offline-capable Android video-editing foundation built 
 - Set a clip's start and end points; trim edits are saved in the project database.
 - Export the ordered project clips, applying each saved trim range, as a sequential MP4 composition through Media3 Transformer and Android's document picker.
 - Save transitions, per-clip filters, brightness keyframes, clip volume, text overlays, background audio tracks, fade settings, and export profiles in the local project database.
-- Preview selected clip trims, filters, brightness, and volume in ExoPlayer.
-- Import local audio tracks and mix them into Media3 composition exports. PCM audio can receive real volume and fade processors; source files are never modified.
+- Preview selected clip trims, filters, brightness, and volume in ExoPlayer; timed text overlays are also shown over the selected clip preview.
+- Import local audio tracks and mix them in parallel with the video in Media3 composition exports. Each track has independent volume and fade processors for supported PCM audio; source files are never modified.
 - Import project photographs into a Room-backed media library with lightweight thumbnails and metadata; add selected photos to the montage as 5-second still-image clips. Removing a library item never deletes the original file.
 - Adjust background audio track volume and fade-in/fade-out timing; export progress is reported by Media3 Transformer and can be cancelled.
 - Reopen saved projects after leaving the editor or restarting the app.
