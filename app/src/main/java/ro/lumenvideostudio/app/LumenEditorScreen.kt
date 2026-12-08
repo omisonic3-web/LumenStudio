@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +57,7 @@ import androidx.media3.effect.RgbFilter
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import ro.lumenvideostudio.domain.model.VideoClip
 import ro.lumenvideostudio.domain.model.MediaAsset
@@ -97,6 +99,27 @@ fun LumenEditorScreen(
         ?: project.clips.firstOrNull()
     val context = LocalContext.current
     val player = remember(context) { ExoPlayer.Builder(context).build() }
+    var previewPositionMs by remember(project.id) { mutableStateOf(0L) }
+
+    LaunchedEffect(player, selectedClip?.id) {
+        previewPositionMs = 0L
+        while (true) {
+            if (selectedClip?.mediaType == ClipMediaType.VIDEO) {
+                previewPositionMs = player.currentPosition.coerceAtLeast(0L)
+            }
+            delay(100L)
+        }
+    }
+
+    val selectedClipTimelineStartMs = selectedClip?.let { clip ->
+        project.clips
+            .filter { it.order < clip.order }
+            .sumOf { it.trimmedDurationMs }
+    } ?: 0L
+    val currentProjectPositionMs = selectedClipTimelineStartMs + previewPositionMs
+    val activeOverlay = project.overlays.firstOrNull { overlay ->
+        currentProjectPositionMs in overlay.startMs..overlay.endMs
+    }
 
     DisposableEffect(player) {
         onDispose { player.release() }
@@ -202,28 +225,46 @@ fun LumenEditorScreen(
                 }
             }
         } else {
-            if (selectedClip.mediaType == ClipMediaType.IMAGE) {
-                MediaAssetThumbnail(
-                    sourceUri = selectedClip.sourceUri,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f),
-                    contentScale = ContentScale.Fit
-                )
-            } else {
-                AndroidView(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surface),
-                    factory = { viewContext ->
-                        PlayerView(viewContext).apply {
-                            this.player = player
-                            useController = true
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+            ) {
+                if (selectedClip.mediaType == ClipMediaType.IMAGE) {
+                    MediaAssetThumbnail(
+                        sourceUri = selectedClip.sourceUri,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { viewContext ->
+                            PlayerView(viewContext).apply {
+                                this.player = player
+                                useController = true
+                            }
                         }
-                    }
-                )
+                    )
+                }
+                activeOverlay?.let { overlay ->
+                    Text(
+                        text = overlay.text,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(18.dp)
+                            .background(
+                                Color.Black.copy(alpha = 0.68f),
+                                RoundedCornerShape(8.dp)
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
