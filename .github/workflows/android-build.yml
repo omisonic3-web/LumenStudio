@@ -24,5 +24,11 @@ jobs:
           packages: platform-tools
       - name: Install Android SDK 36
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-      - name: Build debug APK
-        run: gradle :app:assembleDebug
+      - name: Test, lint, and build debug APK
+        run: ./gradlew :domain:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumen-video-studio-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

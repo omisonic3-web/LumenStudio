@@ -2,7 +2,9 @@
     <application
         android:name=".LumenApplication"
         android:allowBackup="true"
+        android:icon="@drawable/ic_lumen"
         android:label="LUMEN VIDEO STUDIO"
+        android:roundIcon="@drawable/ic_lumen"
         android:supportsRtl="true"
         android:theme="@style/Theme.LumenVideoStudio">
         <activity android:name=".MainActivity" android:exported="true">
