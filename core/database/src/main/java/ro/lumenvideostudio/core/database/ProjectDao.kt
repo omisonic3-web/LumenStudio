@@ -25,6 +25,15 @@ interface ProjectDao {
     @Query("SELECT * FROM clips WHERE id = :id")
     suspend fun getClip(id: String): ClipEntity?
 
+    @Query("SELECT * FROM media_assets WHERE projectId = :projectId ORDER BY importedAtMs DESC")
+    fun observeMediaAssets(projectId: String): Flow<List<MediaAssetEntity>>
+
+    @Insert
+    suspend fun insertMediaAsset(asset: MediaAssetEntity)
+
+    @Query("DELETE FROM media_assets WHERE id = :id")
+    suspend fun deleteMediaAsset(id: String)
+
     @Insert
     suspend fun insertProject(project: ProjectEntity)
 
