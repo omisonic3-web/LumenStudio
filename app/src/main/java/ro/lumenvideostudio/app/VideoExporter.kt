@@ -192,28 +192,29 @@ class VideoExporter @Inject constructor(
             val sequence = EditedMediaItemSequence.withAudioAndVideoFrom(editedItems)
             val sequences = mutableListOf(sequence)
 
-            if (project.audioTracks.isNotEmpty()) {
-                val audioItems = project.audioTracks.map { track ->
-                    val mediaItem = MediaItem.Builder()
-                        .setUri(track.sourceUri.toUri())
-                        .build()
-                    EditedMediaItem.Builder(mediaItem)
-                        .setEffects(
-                            Effects(
-                                listOf(
-                                    FadeVolumeAudioProcessor(
-                                        volumePercent = track.volumePercent,
-                                        fadeInMs = track.fadeInMs,
-                                        fadeOutMs = track.fadeOutMs,
-                                        durationMs = track.durationMs
-                                    )
-                                ),
-                                emptyList()
-                            )
+            // Each background track must be its own parallel audio-only sequence.
+            // Putting several items in one sequence concatenates them one after another
+            // instead of mixing them over the video at the same time.
+            project.audioTracks.forEach { track ->
+                val mediaItem = MediaItem.Builder()
+                    .setUri(track.sourceUri.toUri())
+                    .build()
+                val audioItem = EditedMediaItem.Builder(mediaItem)
+                    .setEffects(
+                        Effects(
+                            listOf(
+                                FadeVolumeAudioProcessor(
+                                    volumePercent = track.volumePercent,
+                                    fadeInMs = track.fadeInMs,
+                                    fadeOutMs = track.fadeOutMs,
+                                    durationMs = track.durationMs
+                                )
+                            ),
+                            emptyList()
                         )
-                        .build()
-                }
-                val audioSequence = EditedMediaItemSequence.withAudioFrom(audioItems)
+                    )
+                    .build()
+                val audioSequence = EditedMediaItemSequence.withAudioFrom(listOf(audioItem))
                     .buildUpon()
                     .setIsLooping(false)
                     .build()
